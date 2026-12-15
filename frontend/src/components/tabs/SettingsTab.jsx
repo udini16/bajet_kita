@@ -1,6 +1,7 @@
 import React, { useContext, useRef, useState } from 'react';
 import { ThemeContext } from '../../context/ThemeContext';
 import { AuthContext } from '../../context/AuthContext';
+import { getStorageUrl } from '../../utils/axios';
 
 const SettingsTab = ({ user, handleLogout, logout }) => {
   const onLogout = handleLogout || logout;
@@ -51,7 +52,7 @@ const SettingsTab = ({ user, handleLogout, logout }) => {
           <div className="flex items-center gap-4 w-full sm:w-auto flex-1 min-w-0">
             <div className="relative group shrink-0">
               {user?.profile_picture ? (
-                <img src={`http://localhost:8000/storage/${user.profile_picture}`} alt="Profile" className="w-16 h-16 rounded-full object-cover border-2 border-bajet-purple shadow-[0_0_15px_rgba(90,92,168,0.3)]" />
+                <img src={getStorageUrl(user.profile_picture)} alt="Profile" className="w-16 h-16 rounded-full object-cover border-2 border-bajet-purple shadow-[0_0_15px_rgba(90,92,168,0.3)]" />
               ) : (
                 <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-[#2f2f2f] border-2 border-bajet-purple text-gray-800 dark:text-bajet-cream font-bold flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(90,92,168,0.3)]">
                   {user?.name?.charAt(0).toUpperCase() || 'U'}
