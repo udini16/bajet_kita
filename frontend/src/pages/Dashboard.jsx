@@ -29,6 +29,11 @@ const Dashboard = () => {
   const [currentExpenseId, setCurrentExpenseId] = useState(null);
   const [transactionType, setTransactionType] = useState('expense');
   
+  // Quick Add Category state inside Transaction Modal
+  const [isQuickCatOpen, setIsQuickCatOpen] = useState(false);
+  const [quickCatForm, setQuickCatForm] = useState({ name: '', color: '#5a5ca8' });
+  const [quickCatError, setQuickCatError] = useState('');
+
   // Form State
   const [formData, setFormData] = useState({
     description: '',
@@ -114,6 +119,9 @@ const Dashboard = () => {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    setIsQuickCatOpen(false);
+    setQuickCatForm({ name: '', color: '#5a5ca8' });
+    setQuickCatError('');
   };
 
   const handleSubmit = async (e) => {
@@ -198,6 +206,63 @@ const Dashboard = () => {
     }
   };
 
+  const handleCreateCategory = async (categoryData) => {
+    try {
+      const res = await api.post('/categories', categoryData);
+      setCategories(prev => [...prev, res.data]);
+      return { ok: true, data: res.data };
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to create category';
+      console.error('Failed to create category', error);
+      return { ok: false, message };
+    }
+  };
+
+  const handleUpdateCategory = async (categoryId, categoryData) => {
+    try {
+      const res = await api.put(`/categories/${categoryId}`, categoryData);
+      const updated = res.data;
+      setCategories(prev => prev.map(cat => cat.id === categoryId ? updated : cat));
+      setExpenses(prev => prev.map(exp => exp.category_id === categoryId ? { ...exp, category: updated } : exp));
+      setIncomes(prev => prev.map(inc => inc.category_id === categoryId ? { ...inc, category: updated } : inc));
+      return { ok: true, data: updated };
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to update category';
+      console.error('Failed to update category', error);
+      return { ok: false, message };
+    }
+  };
+
+  const handleDeleteCategory = async (category) => {
+    if (!window.confirm(`Are you sure you want to delete the "${category.name}" category?`)) {
+      return { ok: false, cancelled: true };
+    }
+    try {
+      await api.delete(`/categories/${category.id}`);
+      setCategories(prev => prev.filter(cat => cat.id !== category.id));
+      return { ok: true };
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to delete category';
+      console.error('Failed to delete category', error);
+      return { ok: false, message };
+    }
+  };
+
+  const handleQuickCreateCategory = async () => {
+    if (!quickCatForm.name.trim()) return;
+    setQuickCatError('');
+    const result = await handleCreateCategory({
+      name: quickCatForm.name.trim(),
+      type: transactionType,
+      color: quickCatForm.color,
+    });
+    if (result.ok) {
+      setFormData(prev => ({ ...prev, category_id: result.data.id }));
+      setQuickCatForm({ name: '', color: '#5a5ca8' });
+      setIsQuickCatOpen(false);
+    } else {
+      setQuickCatError(result.message);
+    }
   const handleUpdateFundInPlan = async (planId, contributionId, fundsData) => {
     try {
       const res = await api.put(`/saving_plans/${planId}/funds/${contributionId}`, fundsData);
@@ -426,7 +491,16 @@ const Dashboard = () => {
           />
         );
       case 'settings':
-        return <SettingsTab user={user} logout={logout} />;
+        return (
+          <SettingsTab
+            user={user}
+            logout={logout}
+            categories={categories}
+            handleCreateCategory={handleCreateCategory}
+            handleUpdateCategory={handleUpdateCategory}
+            handleDeleteCategory={handleDeleteCategory}
+          />
+        );
       default:
         return null;
     }
@@ -549,7 +623,16 @@ const Dashboard = () => {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Category</label>
+                      <button
+                        type="button"
+                        onClick={() => { setIsQuickCatOpen(!isQuickCatOpen); setQuickCatError(''); }}
+                        className="text-xs font-semibold text-bajet-purple dark:text-bajet-yellow hover:underline"
+                      >
+                        {isQuickCatOpen ? 'Close' : '+ New'}
+                      </button>
+                    </div>
                     <select 
                       name="category_id" 
                       value={formData.category_id} 
@@ -576,6 +659,38 @@ const Dashboard = () => {
                     />
                   </div>
                 </div>
+
+                {isQuickCatOpen && (
+                  <div className="p-3 rounded-lg bg-gray-50 dark:bg-[#3a3a3a] border border-gray-200 dark:border-[#4a4a4a] space-y-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={quickCatForm.color}
+                        onChange={(e) => setQuickCatForm(prev => ({ ...prev, color: e.target.value }))}
+                        className="w-9 h-9 rounded cursor-pointer border border-gray-200 dark:border-[#4a4a4a] bg-transparent shrink-0"
+                        title="Category color"
+                      />
+                      <input
+                        type="text"
+                        value={quickCatForm.name}
+                        onChange={(e) => setQuickCatForm(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder={`New ${transactionType} category`}
+                        maxLength={50}
+                        className="flex-1 min-w-0 bg-white dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-1.5 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleQuickCreateCategory}
+                        className="px-3 py-1.5 text-xs font-semibold bg-bajet-purple text-bajet-cream rounded-lg hover:bg-[#6c6ebe] transition-colors shrink-0"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {quickCatError && (
+                      <p className="text-xs text-bajet-pink">{quickCatError}</p>
+                    )}
+                  </div>
+                )}
               </div>
               
               <div className="mt-8 flex gap-3">

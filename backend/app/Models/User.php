@@ -50,4 +50,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(SavingContribution::class);
     }
+
+    public function categories()
+    {
+        return $this->hasMany(Category::class);
+    }
 }
