@@ -25,4 +25,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('incomes', IncomeController::class);
     Route::apiResource('saving_plans', SavingPlanController::class);
     Route::post('/saving_plans/{id}/funds', [SavingPlanController::class, 'addFunds']);
+    Route::put('/saving_plans/{id}/funds/{contributionId}', [SavingPlanController::class, 'updateFund']);
+    Route::delete('/saving_plans/{id}/funds/{contributionId}', [SavingPlanController::class, 'deleteFund']);
 });
