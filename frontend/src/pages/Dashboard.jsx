@@ -263,6 +263,8 @@ const Dashboard = () => {
     } else {
       setQuickCatError(result.message);
     }
+  };
+
   const handleUpdateFundInPlan = async (planId, contributionId, fundsData) => {
     try {
       const res = await api.put(`/saving_plans/${planId}/funds/${contributionId}`, fundsData);
