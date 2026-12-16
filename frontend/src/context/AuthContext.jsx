@@ -70,8 +70,42 @@ export const AuthProvider = ({ children }) => {
     return response.data.user;
   };
 
+  const updateEmail = async (email, current_password) => {
+    const response = await api.put('/profile', { email, current_password });
+    setUser(response.data.user);
+    return response.data.user;
+  };
+
+  const updatePassword = async (current_password, password, password_confirmation) => {
+    const response = await api.put('/profile/password', {
+      current_password,
+      password,
+      password_confirmation,
+    });
+    return response.data;
+  };
+
+  const deleteAccount = async (password) => {
+    await api.delete('/profile', { data: { password } });
+    localStorage.removeItem('token');
+    setUser(null);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, uploadProfilePicture, updateProfileName }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        uploadProfilePicture,
+        updateProfileName,
+        updateEmail,
+        updatePassword,
+        deleteAccount,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

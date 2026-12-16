@@ -16,13 +16,41 @@ const SettingsTab = ({
 }) => {
   const onLogout = handleLogout || logout;
   const { theme, toggleTheme } = useContext(ThemeContext);
-  const { uploadProfilePicture, updateProfileName } = useContext(AuthContext);
+  const {
+    uploadProfilePicture,
+    updateProfileName,
+    updateEmail,
+    updatePassword,
+    deleteAccount,
+  } = useContext(AuthContext);
   const fileInputRef = useRef(null);
   const [isUploading, setIsUploading] = useState(false);
   
   const [isEditingName, setIsEditingName] = useState(false);
   const [newName, setNewName] = useState(user?.name || '');
   const [isSavingName, setIsSavingName] = useState(false);
+
+  // Change Email State
+  const [isEditingEmail, setIsEditingEmail] = useState(false);
+  const [emailForm, setEmailForm] = useState({ email: user?.email || '', current_password: '' });
+  const [emailStatus, setEmailStatus] = useState({ type: '', message: '' });
+  const [isSavingEmail, setIsSavingEmail] = useState(false);
+
+  // Change Password State
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
+  });
+  const [passwordStatus, setPasswordStatus] = useState({ type: '', message: '' });
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
+
+  // Delete Account Modal State
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Category Management State
   const [categoryTab, setCategoryTab] = useState('expense');
@@ -98,6 +126,71 @@ const SettingsTab = ({
     }
   };
 
+  const getFirstError = (err, fallback) => {
+    const errors = err.response?.data?.errors;
+    if (errors) {
+      const firstKey = Object.keys(errors)[0];
+      if (firstKey && errors[firstKey]?.[0]) return errors[firstKey][0];
+    }
+    return err.response?.data?.message || fallback;
+  };
+
+  const handleSaveEmail = async (e) => {
+    e.preventDefault();
+    setEmailStatus({ type: '', message: '' });
+    if (!emailForm.email.trim() || emailForm.email.trim().toLowerCase() === user?.email?.toLowerCase()) {
+      setIsEditingEmail(false);
+      return;
+    }
+    setIsSavingEmail(true);
+    try {
+      await updateEmail(emailForm.email.trim(), emailForm.current_password);
+      setEmailForm(prev => ({ ...prev, current_password: '' }));
+      setIsEditingEmail(false);
+      setEmailStatus({ type: 'success', message: 'Email updated successfully.' });
+    } catch (error) {
+      setEmailStatus({ type: 'error', message: getFirstError(error, 'Failed to update email.') });
+    } finally {
+      setIsSavingEmail(false);
+    }
+  };
+
+  const handleSavePassword = async (e) => {
+    e.preventDefault();
+    setPasswordStatus({ type: '', message: '' });
+    if (passwordForm.password !== passwordForm.password_confirmation) {
+      setPasswordStatus({ type: 'error', message: 'New passwords do not match.' });
+      return;
+    }
+    setIsSavingPassword(true);
+    try {
+      await updatePassword(
+        passwordForm.current_password,
+        passwordForm.password,
+        passwordForm.password_confirmation
+      );
+      setPasswordForm({ current_password: '', password: '', password_confirmation: '' });
+      setIsChangingPassword(false);
+      setPasswordStatus({ type: 'success', message: 'Password updated successfully.' });
+    } catch (error) {
+      setPasswordStatus({ type: 'error', message: getFirstError(error, 'Failed to update password.') });
+    } finally {
+      setIsSavingPassword(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+    setIsDeletingAccount(true);
+    try {
+      await deleteAccount(deletePassword);
+    } catch (error) {
+      setDeleteError(getFirstError(error, 'Failed to delete account.'));
+      setIsDeletingAccount(false);
+    }
+  };
+
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -165,7 +258,22 @@ const SettingsTab = ({
                   </button>
                 </div>
               )}
-              <p className="text-gray-500 dark:text-gray-400 text-sm truncate">{user?.email || 'user@example.com'}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-gray-500 dark:text-gray-400 text-sm truncate">{user?.email || 'user@example.com'}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailForm({ email: user?.email || '', current_password: '' });
+                    setEmailStatus({ type: '', message: '' });
+                    setIsEditingEmail(!isEditingEmail);
+                  }}
+                  className="text-gray-400 hover:text-bajet-purple dark:hover:text-bajet-yellow transition-colors shrink-0"
+                  title="Change Email"
+                  aria-label="Change Email"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                </button>
+              </div>
             </div>
           </div>
           <button
@@ -176,6 +284,57 @@ const SettingsTab = ({
             {isUploading ? 'Uploading...' : 'Change Picture'}
           </button>
         </div>
+
+        {emailStatus.message && !isEditingEmail && (
+          <p className={`mt-3 text-xs font-medium ${emailStatus.type === 'success' ? 'text-green-600 dark:text-[#a3e635]' : 'text-bajet-pink'}`}>
+            {emailStatus.message}
+          </p>
+        )}
+
+        {isEditingEmail && (
+          <form onSubmit={handleSaveEmail} className="mt-4 pt-4 border-t border-gray-200 dark:border-[#4a4a4a] space-y-3">
+            <h4 className="text-sm font-semibold text-gray-800 dark:text-bajet-cream">Change Email Address</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="email"
+                value={emailForm.email}
+                onChange={(e) => setEmailForm(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="New email address"
+                required
+                className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+              />
+              <input
+                type="password"
+                value={emailForm.current_password}
+                onChange={(e) => setEmailForm(prev => ({ ...prev, current_password: e.target.value }))}
+                placeholder="Current password to confirm"
+                required
+                className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+              />
+            </div>
+            {emailStatus.message && (
+              <p className={`text-xs font-medium ${emailStatus.type === 'success' ? 'text-green-600 dark:text-[#a3e635]' : 'text-bajet-pink'}`}>
+                {emailStatus.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setIsEditingEmail(false); setEmailStatus({ type: '', message: '' }); }}
+                className="px-3 py-1.5 text-xs font-medium bg-gray-100 dark:bg-[#2f2f2f] text-gray-700 dark:text-gray-300 rounded-lg border border-gray-200 dark:border-[#4a4a4a]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEmail}
+                className="px-4 py-1.5 text-xs font-medium bg-bajet-purple text-bajet-cream rounded-lg hover:bg-[#6c6ebe] transition-colors disabled:opacity-50"
+              >
+                {isSavingEmail ? 'Saving...' : 'Update Email'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="bg-white dark:bg-[#3a3a3a] p-6 rounded-xl shadow-sm border border-gray-200 dark:border-[#4a4a4a]">
@@ -308,7 +467,7 @@ const SettingsTab = ({
       <div className="bg-white dark:bg-[#3a3a3a] p-6 rounded-xl shadow-sm border border-gray-200 dark:border-[#4a4a4a]">
         <h3 className="text-lg font-semibold text-gray-800 dark:text-bajet-cream mb-4">Account</h3>
         
-        <div className="flex items-center justify-between py-4 border-b border-gray-200 dark:border-[#4a4a4a] mb-4">
+        <div className="flex items-center justify-between py-4 border-b border-gray-200 dark:border-[#4a4a4a]">
           <div>
             <h4 className="font-medium text-gray-800 dark:text-bajet-cream">Dark Mode</h4>
             <p className="text-sm text-gray-500 dark:text-gray-400">Toggle dark and light themes</p>
@@ -321,14 +480,159 @@ const SettingsTab = ({
           </button>
         </div>
 
-        <button
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gray-50 dark:bg-[#2f2f2f] border border-gray-200 dark:border-[#4a4a4a] text-bajet-pink hover:bg-gray-100 dark:hover:bg-[#4a4a4a] hover:border-bajet-pink font-medium rounded-lg transition-colors"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-          Log out of your account
-        </button>
+        <div className="py-4 border-b border-gray-200 dark:border-[#4a4a4a] mb-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="font-medium text-gray-800 dark:text-bajet-cream">Password</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Update your account password</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsChangingPassword(!isChangingPassword);
+                setPasswordStatus({ type: '', message: '' });
+              }}
+              className="px-3 py-1.5 text-sm bg-gray-50 dark:bg-[#2f2f2f] hover:bg-gray-100 dark:hover:bg-[#4a4a4a] text-gray-700 dark:text-gray-300 font-medium rounded-lg border border-gray-200 dark:border-[#4a4a4a] transition-colors"
+            >
+              {isChangingPassword ? 'Close' : 'Change Password'}
+            </button>
+          </div>
+
+          {passwordStatus.message && !isChangingPassword && (
+            <p className={`mt-2 text-xs font-medium ${passwordStatus.type === 'success' ? 'text-green-600 dark:text-[#a3e635]' : 'text-bajet-pink'}`}>
+              {passwordStatus.message}
+            </p>
+          )}
+
+          {isChangingPassword && (
+            <form onSubmit={handleSavePassword} className="mt-4 space-y-3">
+              <input
+                type="password"
+                value={passwordForm.current_password}
+                onChange={(e) => setPasswordForm(prev => ({ ...prev, current_password: e.target.value }))}
+                placeholder="Current password"
+                required
+                className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="password"
+                  value={passwordForm.password}
+                  onChange={(e) => setPasswordForm(prev => ({ ...prev, password: e.target.value }))}
+                  placeholder="New password (min 8 chars)"
+                  minLength={8}
+                  required
+                  className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+                />
+                <input
+                  type="password"
+                  value={passwordForm.password_confirmation}
+                  onChange={(e) => setPasswordForm(prev => ({ ...prev, password_confirmation: e.target.value }))}
+                  placeholder="Confirm new password"
+                  minLength={8}
+                  required
+                  className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+                />
+              </div>
+              {passwordStatus.message && (
+                <p className={`text-xs font-medium ${passwordStatus.type === 'success' ? 'text-green-600 dark:text-[#a3e635]' : 'text-bajet-pink'}`}>
+                  {passwordStatus.message}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsChangingPassword(false);
+                    setPasswordForm({ current_password: '', password: '', password_confirmation: '' });
+                    setPasswordStatus({ type: '', message: '' });
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium bg-gray-100 dark:bg-[#2f2f2f] text-gray-700 dark:text-gray-300 rounded-lg border border-gray-200 dark:border-[#4a4a4a]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingPassword}
+                  className="px-4 py-1.5 text-xs font-medium bg-bajet-purple text-bajet-cream rounded-lg hover:bg-[#6c6ebe] transition-colors disabled:opacity-50"
+                >
+                  {isSavingPassword ? 'Updating...' : 'Save Password'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <button
+            onClick={onLogout}
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gray-50 dark:bg-[#2f2f2f] border border-gray-200 dark:border-[#4a4a4a] text-bajet-pink hover:bg-gray-100 dark:hover:bg-[#4a4a4a] hover:border-bajet-pink font-medium rounded-lg transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            Log out of your account
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDeletePassword('');
+              setDeleteError('');
+              setIsDeleteModalOpen(true);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-200 dark:border-red-900/50 font-medium rounded-lg transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            Delete Account
+          </button>
+        </div>
       </div>
+
+      {/* Delete Account Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-[#3a3a3a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl border border-gray-200 dark:border-[#4a4a4a]">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-[#4a4a4a] flex justify-between items-center bg-gray-50 dark:bg-[#2f2f2f]">
+              <h2 className="text-lg font-bold text-red-600 dark:text-red-400">Delete Account</h2>
+              <button onClick={() => setIsDeleteModalOpen(false)} className="text-gray-400 hover:text-bajet-pink p-1 rounded-full">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+              </button>
+            </div>
+            <form onSubmit={handleConfirmDeleteAccount} className="p-6 space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                This action is permanent and will delete your profile, expenses, incomes, saving plans, and custom categories. Enter your password to confirm.
+              </p>
+              <input
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter your password"
+                required
+                autoFocus
+                className="w-full bg-gray-50 dark:bg-[#2f2f2f] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2.5 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-red-500"
+              />
+              {deleteError && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">{deleteError}</p>
+              )}
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteModalOpen(false)}
+                  className="flex-1 py-2 bg-gray-100 dark:bg-[#2f2f2f] text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg border border-gray-200 dark:border-[#4a4a4a]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isDeletingAccount}
+                  className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {isDeletingAccount ? 'Deleting...' : 'Permanently Delete'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
