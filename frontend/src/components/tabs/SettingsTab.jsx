@@ -3,7 +3,17 @@ import { ThemeContext } from '../../context/ThemeContext';
 import { AuthContext } from '../../context/AuthContext';
 import { getStorageUrl } from '../../utils/axios';
 
-const SettingsTab = ({ user, handleLogout, logout }) => {
+const COLOR_SWATCHES = ['#5a5ca8', '#df5584', '#fe6842', '#feb944', '#a3e635', '#10b981', '#3b82f6', '#06b6d4'];
+
+const SettingsTab = ({
+  user,
+  handleLogout,
+  logout,
+  categories = [],
+  handleCreateCategory,
+  handleUpdateCategory,
+  handleDeleteCategory,
+}) => {
   const onLogout = handleLogout || logout;
   const { theme, toggleTheme } = useContext(ThemeContext);
   const { uploadProfilePicture, updateProfileName } = useContext(AuthContext);
@@ -13,6 +23,64 @@ const SettingsTab = ({ user, handleLogout, logout }) => {
   const [isEditingName, setIsEditingName] = useState(false);
   const [newName, setNewName] = useState(user?.name || '');
   const [isSavingName, setIsSavingName] = useState(false);
+
+  // Category Management State
+  const [categoryTab, setCategoryTab] = useState('expense');
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [categoryForm, setCategoryForm] = useState({ name: '', color: '#5a5ca8' });
+  const [categoryError, setCategoryError] = useState('');
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+
+  const filteredCategories = categories.filter(c => c.type === categoryTab);
+
+  const handleCategorySubmit = async (e) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim()) return;
+    setCategoryError('');
+    setIsSavingCategory(true);
+
+    const payload = {
+      name: categoryForm.name.trim(),
+      type: categoryTab,
+      color: categoryForm.color,
+    };
+
+    const result = editingCategory
+      ? await handleUpdateCategory(editingCategory.id, payload)
+      : await handleCreateCategory(payload);
+
+    setIsSavingCategory(false);
+
+    if (result?.ok) {
+      setEditingCategory(null);
+      setCategoryForm({ name: '', color: '#5a5ca8' });
+    } else if (result?.message) {
+      setCategoryError(result.message);
+    }
+  };
+
+  const handleStartEditCategory = (cat) => {
+    setEditingCategory(cat);
+    setCategoryForm({ name: cat.name, color: cat.color || '#5a5ca8' });
+    setCategoryError('');
+  };
+
+  const handleCancelEditCategory = () => {
+    setEditingCategory(null);
+    setCategoryForm({ name: '', color: '#5a5ca8' });
+    setCategoryError('');
+  };
+
+  const handleRemoveCategory = async (cat) => {
+    setCategoryError('');
+    const result = await handleDeleteCategory(cat);
+    if (result && !result.ok && !result.cancelled && result.message) {
+      setCategoryError(result.message);
+    }
+    if (result?.ok && editingCategory?.id === cat.id) {
+      handleCancelEditCategory();
+    }
+  };
 
   const handleSaveName = async () => {
     if (!newName.trim() || newName === user?.name) {
@@ -107,6 +175,133 @@ const SettingsTab = ({ user, handleLogout, logout }) => {
           >
             {isUploading ? 'Uploading...' : 'Change Picture'}
           </button>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#3a3a3a] p-6 rounded-xl shadow-sm border border-gray-200 dark:border-[#4a4a4a]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-bajet-cream">Categories</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Create and manage your custom expense &amp; income categories</p>
+          </div>
+          <div className="flex bg-gray-100 dark:bg-[#2f2f2f] rounded-lg p-1 border border-gray-200 dark:border-[#4a4a4a] self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => { setCategoryTab('expense'); handleCancelEditCategory(); }}
+              className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${categoryTab === 'expense' ? 'bg-bajet-pink text-white shadow' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-bajet-cream'}`}
+            >
+              Expense
+            </button>
+            <button
+              type="button"
+              onClick={() => { setCategoryTab('income'); handleCancelEditCategory(); }}
+              className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${categoryTab === 'income' ? 'bg-[#a3e635] text-gray-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-bajet-cream'}`}
+            >
+              Income
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleCategorySubmit} className="mb-4 p-4 rounded-lg bg-gray-50 dark:bg-[#2f2f2f] border border-gray-200 dark:border-[#4a4a4a] space-y-3">
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={categoryForm.color}
+              onChange={(e) => setCategoryForm(prev => ({ ...prev, color: e.target.value }))}
+              className="w-10 h-10 rounded-lg cursor-pointer border border-gray-200 dark:border-[#4a4a4a] bg-transparent shrink-0"
+              title="Pick category color"
+            />
+            <input
+              type="text"
+              value={categoryForm.name}
+              onChange={(e) => setCategoryForm(prev => ({ ...prev, name: e.target.value }))}
+              placeholder={editingCategory ? 'Rename category' : `Add custom ${categoryTab} category...`}
+              maxLength={50}
+              required
+              className="flex-1 min-w-0 bg-white dark:bg-[#3a3a3a] text-gray-900 dark:text-bajet-cream rounded-lg px-3 py-2 text-sm border border-gray-200 dark:border-[#4a4a4a] outline-none focus:border-bajet-purple"
+            />
+            <button
+              type="submit"
+              disabled={isSavingCategory}
+              className="px-4 py-2 text-sm font-medium bg-bajet-purple text-bajet-cream rounded-lg hover:bg-[#6c6ebe] transition-colors shrink-0 disabled:opacity-50"
+            >
+              {editingCategory ? 'Save' : 'Add'}
+            </button>
+            {editingCategory && (
+              <button
+                type="button"
+                onClick={handleCancelEditCategory}
+                className="px-3 py-2 text-sm bg-gray-200 dark:bg-[#3a3a3a] text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-[#4a4a4a] transition-colors shrink-0"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-gray-500 dark:text-gray-400">Quick colors:</span>
+            {COLOR_SWATCHES.map(swatch => (
+              <button
+                key={swatch}
+                type="button"
+                onClick={() => setCategoryForm(prev => ({ ...prev, color: swatch }))}
+                className={`w-5 h-5 rounded-full transition-transform ${categoryForm.color.toLowerCase() === swatch ? 'scale-125 ring-2 ring-offset-1 ring-bajet-purple dark:ring-offset-[#2f2f2f]' : 'hover:scale-110'}`}
+                style={{ backgroundColor: swatch }}
+                aria-label={`Select color ${swatch}`}
+              />
+            ))}
+          </div>
+
+          {categoryError && (
+            <p className="text-xs font-medium text-bajet-pink">{categoryError}</p>
+          )}
+        </form>
+
+        <div className="space-y-2 max-h-60 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-[#4a4a4a]">
+          {filteredCategories.map(cat => {
+            const isDefault = cat.user_id === null || cat.user_id === undefined;
+            return (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-[#2f2f2f] border border-gray-200 dark:border-[#4a4a4a]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-3.5 h-3.5 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color || '#ccc' }}
+                  />
+                  <span className="text-sm font-medium text-gray-800 dark:text-bajet-cream truncate">{cat.name}</span>
+                </div>
+
+                {isDefault ? (
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-200 dark:bg-[#3a3a3a] text-gray-500 dark:text-gray-400 shrink-0">
+                    Default
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditCategory(cat)}
+                      className="p-1.5 text-gray-400 hover:text-bajet-purple dark:hover:text-bajet-yellow rounded transition-colors"
+                      title="Edit Category"
+                      aria-label={`Edit ${cat.name}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCategory(cat)}
+                      className="p-1.5 text-gray-400 hover:text-bajet-pink rounded transition-colors"
+                      title="Delete Category"
+                      aria-label={`Delete ${cat.name}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
