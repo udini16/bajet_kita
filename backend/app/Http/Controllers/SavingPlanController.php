@@ -17,12 +17,26 @@ class SavingPlanController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'target_amount' => 'required|numeric|min:0'
+            'target_amount' => 'required|numeric|min:0.01'
         ]);
 
         $plan = $request->user()->savingPlans()->create($validated);
 
         return response()->json($plan->load('contributions'), 201);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $plan = $request->user()->savingPlans()->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'target_amount' => 'sometimes|required|numeric|min:0.01'
+        ]);
+
+        $plan->update($validated);
+
+        return response()->json($plan->refresh());
     }
 
     public function destroy(Request $request, $id)

@@ -162,6 +162,31 @@ const Dashboard = () => {
     }
   };
 
+  const handleUpdateSavingPlan = async (planId, planData) => {
+    try {
+      const res = await api.put(`/saving_plans/${planId}`, planData);
+      setSavingPlans(savingPlans.map(plan => plan.id === planId ? res.data : plan));
+      return true;
+    } catch (error) {
+      console.error('Failed to update saving plan', error);
+      return false;
+    }
+  };
+
+  const handleDeleteSavingPlan = async (plan) => {
+    if (window.confirm(`Are you sure you want to delete "${plan.name}" and all its contributions?`)) {
+      try {
+        await api.delete(`/saving_plans/${plan.id}`);
+        setSavingPlans(savingPlans.filter(p => p.id !== plan.id));
+        return true;
+      } catch (error) {
+        console.error('Failed to delete saving plan', error);
+        return false;
+      }
+    }
+    return false;
+  };
+
   const handleAddFundsToPlan = async (planId, fundsData) => {
     try {
       const res = await api.post(`/saving_plans/${planId}/funds`, fundsData);
@@ -368,6 +393,8 @@ const Dashboard = () => {
           <PlanTab 
             savingPlans={savingPlans} 
             handleCreateSavingPlan={handleCreateSavingPlan} 
+            handleUpdateSavingPlan={handleUpdateSavingPlan}
+            handleDeleteSavingPlan={handleDeleteSavingPlan}
             handleAddFundsToPlan={handleAddFundsToPlan} 
           />
         );
