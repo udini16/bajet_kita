@@ -43,7 +43,7 @@ const LoginForm = ({ onSwitch }) => {
             <div>
               <div className="flex justify-between">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
-                <a href="#" className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-gray-300">Forgot password?</a>
+                <Link to="/forgot-password" className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-gray-300">Forgot password?</Link>
               </div>
               <div className="mt-1">
                 <input
