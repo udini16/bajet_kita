@@ -198,6 +198,31 @@ const Dashboard = () => {
     }
   };
 
+  const handleUpdateFundInPlan = async (planId, contributionId, fundsData) => {
+    try {
+      const res = await api.put(`/saving_plans/${planId}/funds/${contributionId}`, fundsData);
+      setSavingPlans(savingPlans.map(plan => plan.id === planId ? res.data : plan));
+      return true;
+    } catch (error) {
+      console.error('Failed to update contribution', error);
+      return false;
+    }
+  };
+
+  const handleDeleteFundFromPlan = async (planId, contribution) => {
+    if (window.confirm(`Are you sure you want to delete this RM ${parseFloat(contribution.amount).toFixed(2)} contribution?`)) {
+      try {
+        const res = await api.delete(`/saving_plans/${planId}/funds/${contribution.id}`);
+        setSavingPlans(savingPlans.map(plan => plan.id === planId ? res.data : plan));
+        return true;
+      } catch (error) {
+        console.error('Failed to delete contribution', error);
+        return false;
+      }
+    }
+    return false;
+  };
+
   // Data Aggregations for HomeTab
   const totalExpenses = expenses.reduce((acc, curr) => acc + parseFloat(curr.amount), 0);
   const totalIncomes = incomes.reduce((acc, curr) => acc + parseFloat(curr.amount), 0);
@@ -395,7 +420,9 @@ const Dashboard = () => {
             handleCreateSavingPlan={handleCreateSavingPlan} 
             handleUpdateSavingPlan={handleUpdateSavingPlan}
             handleDeleteSavingPlan={handleDeleteSavingPlan}
-            handleAddFundsToPlan={handleAddFundsToPlan} 
+            handleAddFundsToPlan={handleAddFundsToPlan}
+            handleUpdateFundInPlan={handleUpdateFundInPlan}
+            handleDeleteFundFromPlan={handleDeleteFundFromPlan}
           />
         );
       case 'settings':

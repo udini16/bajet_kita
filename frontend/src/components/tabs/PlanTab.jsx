@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
 
-const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, handleDeleteSavingPlan, handleAddFundsToPlan }) => {
+const PlanTab = ({
+  savingPlans,
+  handleCreateSavingPlan,
+  handleUpdateSavingPlan,
+  handleDeleteSavingPlan,
+  handleAddFundsToPlan,
+  handleUpdateFundInPlan,
+  handleDeleteFundFromPlan,
+}) => {
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [isFundsModalOpen, setIsFundsModalOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [editingContribution, setEditingContribution] = useState(null);
 
   const [planForm, setPlanForm] = useState({ name: '', target_amount: '' });
   const [fundsForm, setFundsForm] = useState({ amount: '', date: new Date().toISOString().split('T')[0], description: '' });
@@ -27,6 +36,31 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
     setPlanForm({ name: '', target_amount: '' });
   };
 
+  const openAddFundsModal = (plan) => {
+    setSelectedPlan(plan);
+    setEditingContribution(null);
+    setFundsForm({ amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+    setIsFundsModalOpen(true);
+  };
+
+  const openEditFundModal = (plan, contribution) => {
+    setSelectedPlan(plan);
+    setEditingContribution(contribution);
+    setFundsForm({
+      amount: contribution.amount,
+      date: contribution.date,
+      description: contribution.description || '',
+    });
+    setIsFundsModalOpen(true);
+  };
+
+  const closeFundsModal = () => {
+    setIsFundsModalOpen(false);
+    setSelectedPlan(null);
+    setEditingContribution(null);
+    setFundsForm({ amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+  };
+
   const handlePlanSubmit = async (e) => {
     e.preventDefault();
     const success = editingPlan
@@ -41,11 +75,11 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
   const handleFundsSubmit = async (e) => {
     e.preventDefault();
     if (!selectedPlan) return;
-    const success = await handleAddFundsToPlan(selectedPlan.id, fundsForm);
+    const success = editingContribution
+      ? await handleUpdateFundInPlan(selectedPlan.id, editingContribution.id, fundsForm)
+      : await handleAddFundsToPlan(selectedPlan.id, fundsForm);
     if (success) {
-      setIsFundsModalOpen(false);
-      setSelectedPlan(null);
-      setFundsForm({ amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+      closeFundsModal();
     }
   };
 
@@ -86,7 +120,7 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button 
-                      onClick={() => { setSelectedPlan(plan); setIsFundsModalOpen(true); }}
+                      onClick={() => openAddFundsModal(plan)}
                       className="text-sm px-3 py-1.5 bg-gray-50 dark:bg-[#2f2f2f] text-green-600 dark:text-[#a3e635] hover:bg-green-600 dark:hover:bg-[#a3e635] hover:text-white dark:hover:text-[#2f2f2f] font-medium rounded-md border border-gray-200 dark:border-[#4a4a4a] transition-all"
                     >
                       + Add Funds
@@ -122,15 +156,33 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
 
                 {plan.contributions?.length > 0 && (
                   <div className="mt-4 pt-4 border-t border-gray-200 dark:border-[#4a4a4a]">
-                    <h5 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Recent History</h5>
-                    <div className="space-y-2 max-h-32 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-[#4a4a4a]">
-                      {[...plan.contributions].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 5).map(c => (
-                        <div key={c.id} className="flex justify-between items-center text-sm">
-                          <div>
-                            <span className="text-gray-700 dark:text-gray-300 block">{c.description || 'Added funds'}</span>
+                    <h5 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Contribution History</h5>
+                    <div className="space-y-2 max-h-40 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-[#4a4a4a]">
+                      {[...plan.contributions].sort((a,b) => new Date(b.date) - new Date(a.date)).map(c => (
+                        <div key={c.id} className="flex justify-between items-center gap-2 text-sm">
+                          <div className="min-w-0 flex-1">
+                            <span className="text-gray-700 dark:text-gray-300 block truncate">{c.description || 'Added funds'}</span>
                             <span className="text-xs text-gray-500">{c.date}</span>
                           </div>
-                          <span className="text-green-600 dark:text-[#a3e635] font-medium">+RM {parseFloat(c.amount).toFixed(2)}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-green-600 dark:text-[#a3e635] font-medium">+RM {parseFloat(c.amount).toFixed(2)}</span>
+                            <button
+                              onClick={() => openEditFundModal(plan, c)}
+                              className="p-1 text-gray-400 hover:text-bajet-purple dark:hover:text-bajet-yellow rounded transition-colors"
+                              title="Edit Contribution"
+                              aria-label={`Edit contribution ${c.description || 'Added funds'}`}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteFundFromPlan(plan.id, c)}
+                              className="p-1 text-gray-400 hover:text-bajet-pink rounded transition-colors"
+                              title="Delete Contribution"
+                              aria-label={`Delete contribution ${c.description || 'Added funds'}`}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -176,13 +228,15 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
         </div>
       )}
 
-      {/* Add Funds Modal */}
+      {/* Add / Edit Funds Modal */}
       {isFundsModalOpen && selectedPlan && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-[#3a3a3a] rounded-2xl w-full max-w-md overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] animate-scale-up border border-gray-200 dark:border-[#4a4a4a]">
             <div className="px-6 py-4 border-b border-gray-200 dark:border-[#4a4a4a] flex justify-between items-center bg-gray-50 dark:bg-[#2f2f2f]">
-              <h2 className="text-xl font-bold text-gray-800 dark:text-bajet-cream">Add Funds to {selectedPlan.name}</h2>
-              <button onClick={() => { setIsFundsModalOpen(false); setSelectedPlan(null); }} className="text-gray-400 hover:text-bajet-pink p-1 rounded-full">
+              <h2 className="text-xl font-bold text-gray-800 dark:text-bajet-cream">
+                {editingContribution ? `Edit Contribution (${selectedPlan.name})` : `Add Funds to ${selectedPlan.name}`}
+              </h2>
+              <button onClick={closeFundsModal} className="text-gray-400 hover:text-bajet-pink p-1 rounded-full">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
               </button>
             </div>
@@ -202,8 +256,10 @@ const PlanTab = ({ savingPlans, handleCreateSavingPlan, handleUpdateSavingPlan, 
                 </div>
               </div>
               <div className="mt-8 flex gap-3">
-                <button type="button" onClick={() => { setIsFundsModalOpen(false); setSelectedPlan(null); }} className="flex-1 py-2 bg-gray-100 dark:bg-[#2f2f2f] text-gray-700 dark:text-gray-300 rounded-lg border border-gray-200 dark:border-[#4a4a4a]">Cancel</button>
-                <button type="submit" className="flex-1 py-2 bg-[#a3e635] text-[#2f2f2f] font-bold rounded-lg shadow-[0_0_15px_rgba(163,230,53,0.4)]">Add Funds</button>
+                <button type="button" onClick={closeFundsModal} className="flex-1 py-2 bg-gray-100 dark:bg-[#2f2f2f] text-gray-700 dark:text-gray-300 rounded-lg border border-gray-200 dark:border-[#4a4a4a]">Cancel</button>
+                <button type="submit" className="flex-1 py-2 bg-[#a3e635] text-[#2f2f2f] font-bold rounded-lg shadow-[0_0_15px_rgba(163,230,53,0.4)]">
+                  {editingContribution ? 'Save Changes' : 'Add Funds'}
+                </button>
               </div>
             </form>
           </div>
