@@ -105,17 +105,89 @@ class AuthController extends Controller
     }
     public function updateProfile(Request $request)
     {
+        $user = $request->user();
+
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $user->id,
+            'current_password' => 'nullable|string',
         ]);
 
-        $user = $request->user();
-        $user->name = $validated['name'];
+        if (isset($validated['email']) && strtolower($validated['email']) !== strtolower($user->email)) {
+            if (empty($validated['current_password']) || !Hash::check($validated['current_password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Current password is required and must be correct to change your email.'],
+                ]);
+            }
+
+            $user->email = $validated['email'];
+            $user->email_verified_at = null;
+        }
+
+        if (isset($validated['name'])) {
+            $user->name = $validated['name'];
+        }
+
         $user->save();
 
         return response()->json([
             'message' => 'Profile updated successfully',
             'user' => $user
+        ]);
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $validated = $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user = $request->user();
+
+        if (!Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['The provided current password is incorrect.'],
+            ]);
+        }
+
+        $user->password = Hash::make($validated['password']);
+        $user->save();
+
+        // Revoke other active tokens while keeping the current session signed in
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken && isset($currentToken->id)) {
+            $user->tokens()->where('id', '!=', $currentToken->id)->delete();
+        }
+
+        return response()->json([
+            'message' => 'Password updated successfully',
+        ]);
+    }
+
+    public function deleteAccount(Request $request)
+    {
+        $validated = $request->validate([
+            'password' => 'required|string',
+        ]);
+
+        $user = $request->user();
+
+        if (!Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['The provided password is incorrect.'],
+            ]);
+        }
+
+        if ($user->profile_picture) {
+            Storage::disk('public')->delete($user->profile_picture);
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->json([
+            'message' => 'Account deleted successfully',
         ]);
     }
 }

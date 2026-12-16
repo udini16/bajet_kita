@@ -19,6 +19,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/profile/picture', [AuthController::class, 'updateProfilePicture']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::put('/profile/password', [AuthController::class, 'updatePassword']);
+    Route::delete('/profile', [AuthController::class, 'deleteAccount']);
     
     Route::apiResource('categories', CategoryController::class)->except(['show']);
     Route::apiResource('expenses', ExpenseController::class);
