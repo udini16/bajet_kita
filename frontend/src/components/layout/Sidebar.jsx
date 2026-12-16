@@ -1,5 +1,6 @@
 import React from 'react';
 import LogoDoodle from './LogoDoodle';
+import { getStorageUrl } from '../../utils/axios';
 
 const Sidebar = ({ currentTab, setCurrentTab, user }) => {
   const tabs = [
@@ -44,7 +45,7 @@ const Sidebar = ({ currentTab, setCurrentTab, user }) => {
       {user && (
         <div className="p-4 m-4 mt-auto border border-gray-200 dark:border-[#3f3f3f] rounded-xl flex items-center gap-3 bg-gray-50 dark:bg-[#2f2f2f]">
           {user.profile_picture ? (
-            <img src={`http://localhost:8000/storage/${user.profile_picture}`} alt="Profile" className="w-10 h-10 rounded-full object-cover border border-bajet-purple shadow-[0_0_10px_rgba(90,92,168,0.5)]" />
+            <img src={getStorageUrl(user.profile_picture)} alt="Profile" className="w-10 h-10 rounded-full object-cover border border-bajet-purple shadow-[0_0_10px_rgba(90,92,168,0.5)]" />
           ) : (
             <div className="w-10 h-10 rounded-full bg-bajet-purple text-bajet-cream font-bold flex items-center justify-center text-sm shadow-[0_0_10px_rgba(90,92,168,0.5)]">
               {user.name?.charAt(0).toUpperCase() || 'U'}
