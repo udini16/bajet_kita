@@ -20,8 +20,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/picture', [AuthController::class, 'updateProfilePicture']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
     
-    Route::get('/categories', [CategoryController::class, 'index']);
-    Route::post('/categories', [CategoryController::class, 'store']);
+    Route::apiResource('categories', CategoryController::class)->except(['show']);
     Route::apiResource('expenses', ExpenseController::class);
     Route::apiResource('incomes', IncomeController::class);
     Route::apiResource('saving_plans', SavingPlanController::class);
