@@ -62,9 +62,39 @@ class SavingPlanController extends Controller
             'user_id' => $request->user()->id,
             'amount' => $validated['amount'],
             'date' => $validated['date'],
-            'description' => $validated['description'] ?? 'Added funds'
+            'description' => ($validated['description'] ?? null) ?: 'Added funds'
         ]);
 
         return response()->json($plan->refresh(), 201); // Return the refreshed plan with new contributions
+    }
+
+    public function updateFund(Request $request, $id, $contributionId)
+    {
+        $plan = $request->user()->savingPlans()->findOrFail($id);
+        $contribution = $plan->contributions()->findOrFail($contributionId);
+
+        $validated = $request->validate([
+            'amount' => 'sometimes|required|numeric|min:0.01',
+            'date' => 'sometimes|required|date',
+            'description' => 'nullable|string|max:255'
+        ]);
+
+        if (array_key_exists('description', $validated)) {
+            $validated['description'] = $validated['description'] ?: 'Added funds';
+        }
+
+        $contribution->update($validated);
+
+        return response()->json($plan->refresh());
+    }
+
+    public function deleteFund(Request $request, $id, $contributionId)
+    {
+        $plan = $request->user()->savingPlans()->findOrFail($id);
+        $contribution = $plan->contributions()->findOrFail($contributionId);
+
+        $contribution->delete();
+
+        return response()->json($plan->refresh());
     }
 }
